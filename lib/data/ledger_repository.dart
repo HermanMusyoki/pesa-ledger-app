@@ -4,6 +4,7 @@ import '../domain/ledger.dart';
 import '../domain/models.dart';
 import '../domain/validation.dart';
 import 'database.dart';
+import 'seed.dart';
 
 /// Income or expense entry.
 class MoneyEntryInput {
@@ -672,6 +673,20 @@ class LedgerRepository {
               ),
             );
       }
+    });
+  }
+
+  /// Deletes everything and re-seeds the default activities and categories.
+  /// Used only to reset demo data.
+  Future<void> resetToEmpty() async {
+    await db.transaction(() async {
+      await db.delete(db.saleLines).go();
+      await db.delete(db.stockBatches).go();
+      await db.delete(db.txns).go();
+      await db.delete(db.categories).go();
+      await db.delete(db.activities).go();
+      await db.delete(db.accounts).go();
+      await seedReferenceData(db);
     });
   }
 
