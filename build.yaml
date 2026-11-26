@@ -1,0 +1,8 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # The app uses the core query API, not the generated managers.
+          generate_manager: false
+          store_date_time_values_as_text: false
