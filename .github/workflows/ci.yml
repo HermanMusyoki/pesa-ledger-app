@@ -20,13 +20,48 @@ jobs:
       - run: dart run build_runner build
       - name: Generated code is up to date
         run: git diff --exit-code lib/data/database.g.dart
-      - run: dart format --output=none --set-exit-if-changed lib test tool
+      - run: dart format --output=none --set-exit-if-changed lib test tool integration_test
       - run: flutter analyze
       - run: flutter test
+
+  emulator:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - name: Run integration test on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: flutter test integration_test --reporter expanded
 
   apk:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,8 +78,20 @@ jobs:
       # Signed with the debug key: fine for installing on your own phone,
       # not for the Play Store.
       - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk pesa-ledger.apk
       - uses: actions/upload-artifact@v4
         with:
           name: pesa-ledger-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: pesa-ledger.apk
           retention-days: 30
+      - name: Publish as the "latest" pre-release (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest pesa-ledger.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Latest build" \
+            --notes "Automatic build of ${GITHUB_SHA::7}. Debug-signed: install on your own phone (allow installs from your browser or file manager)."

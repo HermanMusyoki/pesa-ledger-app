@@ -43,6 +43,16 @@ flutter test
 
 Release build: `flutter build apk --release` (output in `build/app/outputs/flutter-apk/`).
 
+End-to-end test on a connected device or emulator (real database, includes a restart):
+
+```bash
+flutter test integration_test
+```
+
+### Download a build
+
+Every push to `main` builds a debug-signed APK and publishes it as the **Latest build** pre-release under [Releases](../../releases/tag/latest). Open that page on your phone, download `pesa-ledger.apk` and allow installs from your browser when Android asks.
+
 ## Architecture
 
 ```
@@ -84,7 +94,7 @@ Stock purchases count as money out (cash basis) but only reduce gross profit whe
 
 ## Tests
 
-`flutter test` runs 49 tests:
+`flutter test` runs 50 tests:
 
 - **Acceptance scenario** (`test/acceptance_test.dart`): closing balances 34,000 / 20,000 / 0, money in 52,000, money out 28,000, net 24,000, laptop gross profit 7,000.
 - **Stock**: partial sales, batches with different costs, profit in the month of sale, overselling, editing and deleting purchases and sales, rollback on failure.
@@ -92,6 +102,7 @@ Stock purchases count as money out (cash basis) but only reduce gross profit whe
 - **Backup**: full round trip, eight kinds of invalid file, and a restore that fails part-way leaving data intact.
 - **Widgets**: onboarding, adding an expense, required-field errors, same-account transfer, double-tapping Save records one entry.
 - **Demo data**: passes the full backup validator for several dates.
+- **End-to-end acceptance** (`integration_test/acceptance_flow.dart`): the same scenario entered by tapping through the real screens, then checking Home and Reports, then restarting the app and checking again. It runs on the host against a SQLite file, and in CI on an Android emulator (API 34).
 
 Screenshots are rendered by `flutter test tool/screenshots_test.dart --update-goldens`.
 
